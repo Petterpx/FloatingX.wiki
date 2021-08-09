@@ -2,6 +2,11 @@
 
 - **FloatingX.xxx** 对应全局悬浮窗管理器
 - **ScopeHelper**  对应局部悬浮窗管理器
+### Helper构建器层
+
+- **BasisHelper**  通用构建器
+- **AppHelper** App级构建器
+- **ScopeHelper** 局部构建器
 
 ### 控制器接口层
 
