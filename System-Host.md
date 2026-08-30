@@ -1,16 +1,19 @@
-# 系统级浮窗（SystemHost）
+# System window (SystemHost)
 
-`floatingx-system` 提供的 `SystemHost`：真正的 `WindowManager` 窗口，能显示在应用之外。
-本页讲权限三策略与降级、`LayoutParams` 定制、键盘与返回键、在 Service 里安装。
+`SystemHost`, from `floatingx-system`: a real `WindowManager` window that can be shown outside your
+app. This page covers the three permission strategies and downgrading, `LayoutParams` customisation,
+keyboard and back key, and installing from a Service.
 
-## 是什么
+## What it is
 
-`SystemHost` 把容器挂到 `WindowManager` 上，是一个独立的系统窗口，可以盖在别的应用之上。
-它只需要一个 **application context**，不依赖 Activity，所以 **Service 里也能装**（#192）。
+`SystemHost` attaches the container to the `WindowManager` as a standalone system window, so it can
+sit on top of other apps. It only needs an **application context** and does not depend on an
+Activity, which means it **can be installed from a Service** (#192).
 
-模块清单里已经声明了 `SYSTEM_ALERT_WINDOW` 权限与透明的权限申请页 —— **接入方不需要自己配置任何东西**。
+The module's manifest already declares the `SYSTEM_ALERT_WINDOW` permission and the transparent
+permission-request Activity — **you don't have to configure anything**.
 
-## 完整示例
+## Full example
 
 ```kotlin
 FloatingX.install("sys") {
@@ -18,34 +21,34 @@ FloatingX.install("sys") {
     anchor(FxGravity.TOP_START, dx = 24f, dy = 200f)
     adsorb(FxAdsorb.Edges(setOf(FxEdge.START, FxEdge.END)))
     systemHost(app) {
-        permission(FxPermissionStrategy.auto())          // 默认：自动弹页申请
-        // 权限被拒时降级为 App 级浮窗（相当于 2.x 的 SYSTEM_AUTO）
+        permission(FxPermissionStrategy.auto())          // default: request automatically
+        // fall back to an app-level window when permission is denied (2.x's SYSTEM_AUTO)
         fallback(AppHost.builder(app).build())
-        layoutParams { it.alpha = 0.9f }                 // 在默认 LayoutParams 之后执行，可覆盖任何字段
-        keyboard(R.id.etInput)                           // 触到这些 EditText 时窗口临时可聚焦、弹键盘
-        onBackPressed { true }                           // 键盘弹起期间才收得到返回键
+        layoutParams { it.alpha = 0.9f }                 // runs after the defaults, may override any field
+        keyboard(R.id.etInput)                           // touching these EditTexts makes the window focusable
+        onBackPressed { true }                           // only delivered while the keyboard is up
     }
 }.show()
 ```
 
-## 权限三策略
+## The three permission strategies
 
-| 策略 | 行为 |
+| Strategy | Behaviour |
 |---|---|
-| `FxPermissionStrategy.auto()` | 默认。无权限时自动弹透明页申请，被拒后走 `fallback`（没配就停在 `INSTALLED`） |
-| `FxPermissionStrategy.manual { request -> … }` | 交给业务方：`request.proceed()` 去申请 / `useFallback()` 直接降级 / `deny()` 放弃 |
-| `FxPermissionStrategy.skip()` | 不检查权限直接挂窗口（已自行申请，或 type 不需要权限） |
+| `FxPermissionStrategy.auto()` | Default. Requests via a transparent Activity; on denial falls back to `fallback` (stays `INSTALLED` if none) |
+| `FxPermissionStrategy.manual { request -> … }` | You decide: `request.proceed()` to request / `useFallback()` to downgrade / `deny()` to give up |
+| `FxPermissionStrategy.skip()` | Attach the window without checking (you requested it yourself, or the type needs no permission) |
 
-`manual` 拿到的 `FxPermissionRequest` 三个方法**只应调用一个**：
+Of the three methods on the `FxPermissionRequest` handed to `manual`, **call exactly one**:
 
 ```kotlin
 systemHost(app) {
     permission(
         FxPermissionStrategy.manual { request ->
             when {
-                userAgreed -> request.proceed()      // 弹系统设置页申请
-                canDowngrade -> request.useFallback() // 直接降级到 fallback 指定的 host
-                else -> request.deny()                // 放弃：不降级，停在 INSTALLED
+                userAgreed -> request.proceed()       // open the system settings page
+                canDowngrade -> request.useFallback() // downgrade straight to the fallback host
+                else -> request.deny()                // give up: no downgrade, stays INSTALLED
             }
         },
     )
@@ -53,19 +56,20 @@ systemHost(app) {
 }
 ```
 
-被拒后拿到权限，调用 `retryPermission()` 即可恢复：
+Once permission is granted after a denial, call `retryPermission()` to recover:
 
 ```kotlin
 (control.host as? SystemHost)?.retryPermission()
 ```
 
-## 权限被拒后的降级
+## Downgrading after a denial
 
-配了 `fallback(...)` 时，权限被拒会自动 `requestSwap` 到指定的 host（通常是 `AppHost`）：
-**容器换掉，但配置、监听器、feature 与当前位置都保留** —— 这就是 2.x 的 `SYSTEM_AUTO`。
-没配 `fallback` 则停在 `INSTALLED`，之后拿到权限再 `retryPermission()`。
+With `fallback(...)` configured, a denial triggers a `requestSwap` to that host (usually an
+`AppHost`): **the container is swapped, but the config, listeners, features and current position are
+all kept** — this is 2.x's `SYSTEM_AUTO`. Without a `fallback` it stays `INSTALLED`; call
+`retryPermission()` once you have the permission.
 
-## LayoutParams 定制
+## LayoutParams customisation
 
 ```kotlin
 systemHost(app) {
@@ -76,57 +80,65 @@ systemHost(app) {
 }
 ```
 
-customizer 在**默认 `LayoutParams` 之后**执行，可以覆盖任何字段（`type` / `flags` / `alpha` …）。
-`SystemLayoutParamsCustomizer` 是 `fun interface`，Java 侧可以直接写 lambda。
+The customizer runs **after the default `LayoutParams`**, so it may override any field (`type` /
+`flags` / `alpha` …). `SystemLayoutParamsCustomizer` is a `fun interface`, so Java can pass a lambda.
 
-## 键盘与返回键
+## Keyboard and back key
 
-系统窗口默认带 `FLAG_NOT_FOCUSABLE`（不抢焦点，不然会挡住下层应用的输入）。
-用 `keyboard(...)` 登记内容里的 EditText id，**触到这些 EditText 时窗口才临时可聚焦**并弹出软键盘：
+System windows carry `FLAG_NOT_FOCUSABLE` by default (they must not steal focus, or they would block
+input in the app below). Register the EditText ids inside your content with `keyboard(...)`, and the
+window **becomes temporarily focusable when one of them is touched**, bringing up the soft keyboard:
 
 ```kotlin
 systemHost(app) {
-    keyboard(R.id.etInput)          // 可变参数，能登记多个 EditText id
-    onBackPressed {                 // 只有窗口可聚焦（即键盘弹起）期间才收得到返回键
-        true                        // 返回 true 表示已消费
+    keyboard(R.id.etInput)          // vararg: register as many EditText ids as you need
+    onBackPressed {                 // only delivered while the window is focusable (keyboard up)
+        true                        // return true to consume it
     }
 }
 ```
 
-收键盘的那一次返回键会被系统吞掉，不会走到 `onBackPressed`。
+The back press that dismisses the keyboard is swallowed by the system and never reaches
+`onBackPressed`.
 
-## 主题
+## Theme
 
-和 App 级浮窗一样，内容用 application context 创建，Material 组件需要 Material 主题：
+Just like the app-level window, the content is created with an application context, and Material
+components need a Material theme:
 
 ```kotlin
 systemHost(app) { theme(R.style.Theme_App) }
 ```
 
-## 在 Service 里安装
+## Installing from a Service
 
-`SystemHost` 只要 application context，前台 Service 里安装是完全合法的用法（#192）：
+`SystemHost` only needs an application context, so installing from a foreground Service is a fully
+supported use case (#192):
 
 ```kotlin
 class DemoService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startAsForeground()   // API 34+ 前台 Service 必须声明 foregroundServiceType，且与清单一致
+        startAsForeground()   // on API 34+ a foreground Service must declare a foregroundServiceType matching the manifest
         FloatingX.install("sys") { /* … */ systemHost(application) { } }.show()
         return START_NOT_STICKY
     }
 }
 ```
 
-两条系统限制要注意：
+Two system restrictions to keep in mind:
 
-- **Android 10（Q）起后台起不了 Activity**：应用在后台时，`auto()` 策略的权限申请页可能什么都不弹。
-  真正的后台场景请用 `manual {}` / `skip()` 把申请推迟，等回到前台再 `retryPermission()`。
-- **Android 13（T）起通知需用户授权**：没授权时 `startForeground` 照样成功，只是通知不显示。
+- **Since Android 10 (Q) the background cannot start Activities**: while the app is in the
+  background, the request page of the `auto()` strategy may show nothing at all. For genuine
+  background scenarios use `manual {}` / `skip()` to defer the request and call `retryPermission()`
+  once you are back in the foreground.
+- **Since Android 13 (T) notifications need user consent**: without it `startForeground` still
+  succeeds, the notification just isn't displayed.
 
-浮窗的生命周期归 `FloatingX` 注册表（按 tag），**不跟着 Service 走** —— Service 销毁时浮窗仍在，
-需要收掉就自己 `control.cancel()` 或 `FloatingX.uninstall(tag)`。
+The window's lifetime belongs to the `FloatingX` registry (by tag) and **does not follow the
+Service** — it stays alive when the Service is destroyed. Call `control.cancel()` or
+`FloatingX.uninstall(tag)` yourself when you want it gone.
 
-## Java Builder
+## Java builder
 
 ```java
 SystemHost host = SystemHost.builder(app)
@@ -138,11 +150,12 @@ FxControl control = FloatingX.install("java-system", config, host);
 control.show();
 ```
 
-## 已知限制：Android 11 以下没有 safe area
+## Known limitation: no safe area below Android 11
 
-屏幕级 insets 的公开入口 `WindowManager.getCurrentWindowMetrics()` 是 API 30（R）才有的，
-R 以下 `SystemHost` 拿不到 safe area，`safeArea` 对它不起作用（可用区就是整块屏幕）。
-需要在低版本避让状态栏 / 刘海时，自己用 `margin(top = …)` 留出来。更多问题见 [[FAQ]]。
+`WindowManager.getCurrentWindowMetrics()`, the only public entry point for screen-level insets, was
+added in API 30 (R). Below R, `SystemHost` cannot obtain a safe area, so `safeArea` has no effect
+(the usable area is the whole screen). Reserve the space yourself with `margin(top = …)` if you need
+to avoid the status bar or cutout on older versions. More on [[FAQ]].
 
 ---
-返回 [[Home]] · 相关：[[App-Host]] · [[Configuration]] · [[FAQ]]
+Back to [[Home]] · Related: [[App Host]] · [[Configuration]] · [[FAQ]]

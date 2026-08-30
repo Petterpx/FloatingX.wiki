@@ -1,33 +1,34 @@
-# issue 覆盖矩阵
+# Issue coverage
 
-3.0 逐条对应了 2.x 时代积累下来的 issue，下表列出每条 issue 在 3.0 里的处理方式。
+3.0 works through the issues accumulated during the 2.x era one by one; the table below lists how
+each of them is handled in 3.0.
 
-| issue | 3.0 的处理 |
+| Issue | How 3.0 handles it |
 |---|---|
-| 187 / 172 / 178 / 203 内容尺寸变化跳动 | 锚点定位 + `LayoutParams.gravity` 映射；0 尺寸不定位 |
-| 206 收起后不按 gravity 靠边 | 锚点不随尺寸变化而变 |
-| 240 App 级拖动被裁剪 | Layer 容器 `clipChildren=false`，移动只改 `translation` |
-| 195 onCreate 中调用无效 / 192 Service | 命令队列；系统浮窗可从任意 context 申请权限 |
-| 150 / 205 / 180 跨页、recreate、旋转后消失 | `desiredVisible` + `onHostLost` / `onHostReady` |
-| 201 切页子 view 自毁 / 189 already has parent | 内容 view 归 engine 所有；safeAdd |
-| 218 长按时机 / 222 长按后拖 / 243 & 108 透传 / 165 区域拖动 / 209 & 124 & 137 滚动冲突 / 207 & 37 禁拖 | 可组合的 `FxGesture` |
+| 187 / 172 / 178 / 203 jumping on content resize | Anchor positioning + `LayoutParams.gravity` mapping; no layout at zero size |
+| 206 not snapping by gravity after collapsing | The anchor does not change with the size |
+| 240 app-level drag gets clipped | Layer container with `clipChildren=false`; movement only writes `translation` |
+| 195 no-op when called in onCreate / 192 Service | Command queue; system windows may request permission from any context |
+| 150 / 205 / 180 disappears across pages, recreate, rotation | `desiredVisible` + `onHostLost` / `onHostReady` |
+| 201 child views destroyed on page change / 189 already has parent | The content view belongs to the engine; safeAdd |
+| 218 long-press timing / 222 drag after long press / 243 & 108 pass-through / 165 drag region / 209 & 124 & 137 scroll conflicts / 207 & 37 disable drag | Composable `FxGesture` |
 | 194 / 220 / 241 / 235 / 155 / 211 LayoutParams | `systemHost { layoutParams {} }` + `FxOverflow` |
-| 204 半隐不对称 / 117 & 157 四向吸附 / 148 贴边方向 | `FxAdsorb` / `FxHalfHide(start, end)` / `onPositionChanged(anchor)` |
-| 242 / 90 RTL | 布局方向参与锚点解析 |
-| 92 横竖屏位置 / 184 storage 不触发 | `FxStorage` 的 key 含 orientation，写入点唯一 |
-| 210 / 239 Compose 消失、owner 崩溃 | `FxComposeOwner` 归 control 所有 |
-| 212 / 151 屏蔽外部触摸、点外部消失 / 154 & 198 Dialog 之上 | `modal()`；Dialog 之上用 `viewGroupHost(dialog.window.decorView)` |
-| 221 黑名单父类 | `blacklist(Class)` 含子类 + `filter(AppActivityFilter)` |
-| 244 Fragment 不显示 | `FragmentHost` 等 view 创建后再挂载 |
-| 183 降级后偏移不一致 / 188 拖不到底 | safe area 统一；host swap 保留配置 |
-| 133 遍历所有浮窗 / 200 系统浮窗坐标 | `FloatingX.controls()` / `FxControl.position` |
-| 140 / 38 泄漏 | 监听器归 control，Activity 跟踪器清引用 |
-| 167 / 238 依赖泄漏 | 模块依赖边界 + CI 断言 |
-| 129 多进程 | 非目标，见 [[FAQ]] |
+| 204 asymmetric half hide / 117 & 157 four-way adsorption / 148 which edge | `FxAdsorb` / `FxHalfHide(start, end)` / `onPositionChanged(anchor)` |
+| 242 / 90 RTL | Layout direction participates in anchor resolution |
+| 92 portrait/landscape position / 184 storage not triggered | `FxStorage` keys include the orientation; a single write point |
+| 210 / 239 Compose disappears, owner crash | `FxComposeOwner` belongs to the control |
+| 212 / 151 block outside touches, dismiss on outside touch / 154 & 198 above a Dialog | `modal()`; above a Dialog use `viewGroupHost(dialog.window.decorView)` |
+| 221 blacklist by superclass | `blacklist(Class)` includes subclasses + `filter(AppActivityFilter)` |
+| 244 not shown inside a Fragment | `FragmentHost` waits for the view to be created |
+| 183 offset differs after downgrade / 188 cannot drag to the bottom | Unified safe area; host swap keeps the config |
+| 133 iterate every window / 200 system window coordinates | `FloatingX.controls()` / `FxControl.position` |
+| 140 / 38 leaks | Listeners belong to the control; the Activity tracker clears references |
+| 167 / 238 dependency leakage | Module dependency boundary + a CI assertion |
+| 129 multi-process | Out of scope, see [[FAQ]] |
 
-从 2.x 升级的逐条 API 对照见 [[Migration-from-2.x]]；上表中 #187 / #210 / #221 / #240 / #244
-在 demo 里各有一个按 issue 编号命名的回归页，见 [[Demo]]。
+The per-API mapping for upgrading from 2.x lives in [[Migration from 2.x]]; #187 / #210 / #221 /
+#240 / #244 above each have a regression page named after the issue in the demo, see [[Demo]].
 
 ---
 
-返回 [[Home]] · 相关：[[Migration-from-2.x]] [[Demo]] [[FAQ]]
+Back to [[Home]] · See also: [[Migration from 2.x]] [[Demo]] [[FAQ]]

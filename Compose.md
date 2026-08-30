@@ -1,18 +1,19 @@
 # Compose
 
-`floatingx-compose` 让浮窗内容直接是一段组合：`compose { control -> … }`。
-组合跑在浮窗**自己的** `FxComposeOwner` 上，所以 `viewModel()` / `rememberSaveable` 的状态不随宿主
-Activity 销毁而清空。模块 **minSdk 23**，见 [[Getting-Started]]。
+`floatingx-compose` lets the window content be a composition: `compose { control -> … }`.
+The composition runs on the window's **own** `FxComposeOwner`, so `viewModel()` and
+`rememberSaveable` state is not cleared when the host Activity is destroyed. The module is
+**minSdk 23**, see [[Getting Started]].
 
-## 用法
+## Usage
 
 ```kotlin
 FloatingX.install("compose") {
     compose { control ->
-        val vm: CounterViewModel = viewModel()                        // 归浮窗自己的 ViewModelStore
-        var count by rememberSaveable { mutableIntStateOf(0) }        // 容器 detach 也不丢
+        val vm: CounterViewModel = viewModel()                        // the window's own ViewModelStore
+        var count by rememberSaveable { mutableIntStateOf(0) }        // survives container detach
         val state by control.stateFlow().collectAsState()             // FxState
-        val pos by control.positionFlow().collectAsState()            // 内容左上角的屏幕坐标
+        val pos by control.positionFlow().collectAsState()            // screen coords of the content's top-left
         Surface(shape = CircleShape, modifier = Modifier.size(110.dp)) {
             Column(Modifier.clickable { count++; vm.clicks++ }) {
                 Text("count $count")
@@ -25,30 +26,34 @@ FloatingX.install("compose") {
 }.show()
 ```
 
-`compose {}` 只是设置内容，其余配置项（锚点 / 吸附 / 手势 / 动画 / 持久化）与 View 内容完全一样，
-见 [[Configuration]]。
+`compose {}` only sets the content; every other option (anchor / adsorption / gestures / animation /
+persistence) works exactly as it does for View content, see [[Configuration]].
 
-## FxComposeOwner：状态跨页存活
+## FxComposeOwner: state survives page changes
 
-每个浮窗自带一个 `FxComposeOwner`，同时是 `LifecycleOwner` / `ViewModelStoreOwner` /
-`SavedStateRegistryOwner`，归 control 所有（不归宿主 Activity）。它的生命周期跟着浮窗走：
+Every window owns an `FxComposeOwner`, which is at once a `LifecycleOwner`, `ViewModelStoreOwner` and
+`SavedStateRegistryOwner`. It belongs to the control, not to the host Activity, and follows the
+window:
 
-| 浮窗动作 | owner 的 Lifecycle.State |
+| Window action | owner's Lifecycle.State |
 |---|---|
-| `attach`（容器挂上宿主） | `STARTED` |
+| `attach` (container attached to the host) | `STARTED` |
 | `show` | `RESUMED` |
-| `detach`（换页、被黑名单卸下、旋转重建） | `CREATED` |
-| `cancel()` | `DESTROYED`（终态） |
+| `detach` (page change, blacklist detach, rotation recreate) | `CREATED` |
+| `cancel()` | `DESTROYED` (terminal) |
 
-只有 `cancel()` 才会 `DESTROYED`，所以换页、旋转、被黑名单卸下再回来，整棵组合的状态都不重来
-（#210/#239）。
+Only `cancel()` reaches `DESTROYED`, so page changes, rotation and blacklist detach never restart the
+composition (#210/#239).
 
-- `viewModel()` 落在 owner 的 `ViewModelStore`，存活范围是 `install ~ cancel`，与页面无关。
-- `rememberSaveable` 走浮窗自己的过桥仓库：组合被 dispose（容器 detach）时存进去，重新组合时取回。
+- `viewModel()` lands in the owner's `ViewModelStore`; it lives from `install` to `cancel`,
+  independent of any page.
+- `rememberSaveable` goes through the window's own bridging registry: saved when the composition is
+  disposed (container detach) and restored on recomposition.
 
-**`compose {}` 里的 `rememberSaveable` 能跨进程恢复吗？**
-不能。它只在**进程内**保存：组合被 dispose（容器 detach）时存进浮窗自己的过桥仓库，
-重新组合时取回；进程被杀就没了（浮窗本身也不会自动重建）。要跨进程恢复请自己持久化。
+**Does `rememberSaveable` inside `compose {}` survive process death?**
+No. It is saved **in-process** only: when the composition is disposed (container detach) the state
+goes into the window's own bridging registry and is restored on recomposition. Kill the process and
+it is gone (the window itself is not recreated either). Persist it yourself if you need more.
 
 ## stateFlow / positionFlow
 
@@ -57,20 +62,23 @@ public fun FxControl.stateFlow(): StateFlow<FxState>
 public fun FxControl.positionFlow(): StateFlow<FxPoint>
 ```
 
-- `stateFlow()` —— 浮窗状态（`INSTALLED` / `ATTACHED` / `SHOWN` / `CANCELLED`）。
-- `positionFlow()` —— 内容左上角的**屏幕坐标**（等同 `control.position`，拖动中每帧更新、
-  `moveTo` 与吸附结束时更新）。注意与 `FxListener.onDrag/onDragEnd` 回调里的 x/y 不同，那两个是
-  相对容器的坐标。
-- 两者都**必须在主线程调用**，flow 也只在主线程更新；同一个 control 多次调用返回同一条 flow。
-- `cancel()` 之后 core 会清空 listeners，flow 停在最后一个值上，不再更新。
+- `stateFlow()` — the window state (`INSTALLED` / `ATTACHED` / `SHOWN` / `CANCELLED`).
+- `positionFlow()` — the **screen coordinates** of the content's top-left (the same as
+  `control.position`; updated every frame while dragging and when `moveTo` or adsorption finishes).
+  Note this differs from the x/y in the `FxListener.onDrag/onDragEnd` callbacks, which are relative
+  to the container.
+- Both **must be called on the main thread**, and the flows are only updated there; repeated calls on
+  one control return the same flow.
+- After `cancel()` core clears its listeners, so the flow stops on its last value.
 
-## 对 host 无感知
+## Agnostic to the host
 
-`compose {}` 不关心浮窗挂在哪，App 级与系统级写法完全一样，换掉 host 那几行即可：
+`compose {}` does not care where the window is attached — app-level and system windows are written
+exactly the same way, only the host lines change:
 
 ```kotlin
 FloatingX.install("compose-sys") {
-    compose { control -> /* 与上面完全相同的内容 */ }
+    compose { control -> /* exactly the same content as above */ }
     anchor(FxGravity.CENTER_START, dy = 60f)
     systemHost(app) {
         permission(FxPermissionStrategy.auto())
@@ -79,9 +87,10 @@ FloatingX.install("compose-sys") {
 }.show()
 ```
 
-权限被拒降级到 [[App-Host]] 时容器换掉，但 owner 归 control 所有，组合状态照样保留。
-系统浮窗的权限策略见 [[System-Host]]。
+When a denied permission downgrades it to [[App Host]] the container is swapped, but the owner
+belongs to the control, so the composition state is still kept. The permission strategies live in
+[[System Host]].
 
 ---
 
-返回 [[Home]] · 相关：[[Getting-Started]] [[Configuration]] [[App-Host]] [[System-Host]]
+Back to [[Home]] · Related: [[Getting Started]] [[Configuration]] [[App Host]] [[System Host]]

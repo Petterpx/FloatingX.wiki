@@ -1,105 +1,111 @@
-# 配置
+# Configuration
 
-`FxConfig` 不可变。Kotlin 用 `FxConfigScope` DSL（`FloatingX.install(tag) {}` 收的是
-`FxInstallScope`，比 `FxConfigScope` 多一个 host）；Java 用 `FxConfig.builder(FxContent.layout(id))`。
-装好之后用 `control.update {}` 基于旧配置局部修改，**未显式设置的项沿用旧值**。
+`FxConfig` is immutable. Kotlin uses the `FxConfigScope` DSL (`FloatingX.install(tag) {}` takes an
+`FxInstallScope`, which is an `FxConfigScope` plus a host); Java uses
+`FxConfig.builder(FxContent.layout(id))`. Once installed, `control.update {}` patches the old config —
+**anything you do not set explicitly keeps its previous value**.
 
-## 能力一览
+## Capabilities
 
-| 能力 | API | 说明 |
+| Capability | API | Notes |
 |---|---|---|
-| 锚点定位 | `anchor(FxGravity, dx, dy)` | 9 个 gravity；`dx/dy` 是从所依附的边**向内**的偏移；RTL 下 `START/END` 自动翻转 |
-| 边界留白 | `margin(left, top, right, bottom)` | 可用区四边的额外留白 |
-| 安全区 | `safeArea = true/false` | 是否避开状态栏 / 导航栏 / 刘海 |
-| 越界 | `overflow(top, bottom, left, right)` | 允许内容超出可用区的哪些边 |
-| 边缘吸附 | `adsorb(FxAdsorb.Edges(edges, halfHide, rebound))` | 四向可选；`FxAdsorb.horizontal()/vertical()/all()/none()` |
-| 半隐 | `FxHalfHide(start, end)` | 贴左 / 贴右可用不同比例 |
-| 越界回弹 | `FxAdsorb.Edges(rebound = true)` | 拖动中允许暂时出界，松手回弹 |
-| 拖动模式 | `gesture { drag = FxDrag.IMMEDIATE / AFTER_LONG_PRESS / DISABLED }` | 按下即拖 / 长按后拖 / 禁拖 |
-| 起拖区域 | `gesture { dragRegion = FxRegion.child(R.id.header) }` | 也可 `FxRegion.rect(...)` 或自定义 |
-| 子 view 优先级 | `gesture { childPriority = FxChildPriority.AUTO / PARENT / CHILD }` | 内容里有 RecyclerView 时，纵向手势归谁 |
-| 触摸透传 | `gesture { touchable = false }` | 浮窗完全不吃触摸，点它等于点下层 |
-| 点击 / 长按 | `gesture { click = …; longPress = …; longPressTimeout = … }` | 预设：`FxGesture.Normal / ClickOnly / DisplayOnly / LongPressToDrag` |
-| 动画 | `animation(FxAnimations.fade())` / `scale()` / 自定义 `FxAnimation` | show / hide 动画 |
-| 位置持久化 | `persist(FxSpStorage(context))` | key 含 tag 与屏幕方向，横竖屏分别记忆；也可实现 `FxStorage` |
-| 黑白名单 | `appHost(app) { blacklist(X::class.java); whitelist(...); filter { … } }` | Class 版按 `isInstance` 匹配，**子类一起命中**；也支持类全名字符串 |
-| 挂载点 | `appHost(app) { attachTo(AppAttachTarget.DECOR / CONTENT) }` | 默认 DecorView（拖动范围真正全屏） |
-| Modal | `modal(enabled, dismissOnOutsideTouch)` | 浮窗显示中时拦截内容之外的触摸（隐藏后自动放行），可选点外部自动 hide（只对 app / scope 生效） |
-| 键盘 | `systemHost(app) { keyboard(R.id.etInput) }` | 系统窗口默认不可聚焦，触到这些 EditText 才临时可聚焦 |
-| 返回键 | `systemHost(app) { onBackPressed { true } }` | 仅键盘弹起期间窗口可聚焦，才收得到 |
-| 多浮窗 | `FloatingX.install(tag) {}` / `controls()` / `uninstall(tag)` | 全局浮窗按 tag 隔离，同 tag 再 install 会先 cancel 旧的 |
-| 日志 | `enableLog("Fx-demo")` | `adb logcat \| grep "Fx-"`；不调用则完全静默 |
-| 自定义行为 | `addFeature(FxFeature)` | 容器行为插件，内置 Location / Gesture / Animation / ModalScrim |
+| Anchor positioning | `anchor(FxGravity, dx, dy)` | 9 gravities; `dx/dy` are offsets **inward** from the anchored edge; `START/END` flip under RTL |
+| Margin | `margin(left, top, right, bottom)` | Extra inset on the four edges of the usable area |
+| Safe area | `safeArea = true/false` | Whether to avoid status bar / navigation bar / display cutout |
+| Overflow | `overflow(top, bottom, left, right)` | Which edges the content may exceed |
+| Edge adsorption | `adsorb(FxAdsorb.Edges(edges, halfHide, rebound))` | Any of the four edges; `FxAdsorb.horizontal()/vertical()/all()/none()` |
+| Half hide | `FxHalfHide(start, end)` | Different ratios for the start and end edges |
+| Rebound | `FxAdsorb.Edges(rebound = true)` | May leave the usable area while dragging, springs back on release |
+| Drag mode | `gesture { drag = FxDrag.IMMEDIATE / AFTER_LONG_PRESS / DISABLED }` | Drag on touch / after long press / never |
+| Drag region | `gesture { dragRegion = FxRegion.child(R.id.header) }` | Also `FxRegion.rect(...)` or your own |
+| Child priority | `gesture { childPriority = FxChildPriority.AUTO / PARENT / CHILD }` | Who owns vertical gestures when the content holds a RecyclerView |
+| Touch pass-through | `gesture { touchable = false }` | The window eats no touches at all |
+| Click / long press | `gesture { click = …; longPress = …; longPressTimeout = … }` | Presets: `FxGesture.Normal / ClickOnly / DisplayOnly / LongPressToDrag` |
+| Animation | `animation(FxAnimations.fade())` / `scale()` / a custom `FxAnimation` | Show / hide animations |
+| Position persistence | `persist(FxSpStorage(context))` | Key includes the tag and the orientation, so portrait and landscape are remembered separately; or implement `FxStorage` |
+| Black / white list | `appHost(app) { blacklist(X::class.java); whitelist(...); filter { … } }` | The Class form matches with `isInstance`, so **subclasses are hit too**; class-name strings also work |
+| Attach target | `appHost(app) { attachTo(AppAttachTarget.DECOR / CONTENT) }` | DecorView by default (truly full-screen dragging) |
+| Modal | `modal(enabled, dismissOnOutsideTouch)` | Intercepts touches outside the content while the window is shown (a hidden window lets them through), optionally hiding on outside touch (app / scope only) |
+| Keyboard | `systemHost(app) { keyboard(R.id.etInput) }` | System windows are not focusable by default; touching these EditTexts makes them temporarily focusable |
+| Back key | `systemHost(app) { onBackPressed { true } }` | Only delivered while the keyboard is up (that's when the window is focusable) |
+| Multiple windows | `FloatingX.install(tag) {}` / `controls()` / `uninstall(tag)` | Global windows are keyed by tag; installing over a tag cancels the old one |
+| Logging | `enableLog("Fx-demo")` | `adb logcat \| grep "Fx-"`; completely silent unless enabled |
+| Custom behaviour | `addFeature(FxFeature)` | Container behaviour plugin; Location / Gesture / Animation / ModalScrim are built in |
 
-黑白名单 / 挂载点属于 [[App-Host]]，键盘 / 返回键属于 [[System-Host]]，下面只展开 host 无关的配置项。
+Black/white lists and the attach target belong to [[App Host]], keyboard and back key to
+[[System Host]]; the sections below cover only the host-independent options.
 
-## 内容
+## Content
 
 ```kotlin
-layout(R.layout.fx_card)          // 布局 id
-view(someView)                    // 现成的 view
-view { ctx -> DemoContent.card(ctx) }   // 按 context 现场创建（推荐：换 host / 换主题时能重建）
-content(FxContent.layout(id))     // 直接给一个 FxContent
+layout(R.layout.fx_card)          // layout id
+view(someView)                    // an existing view
+view { ctx -> DemoContent.card(ctx) }   // built from a context on demand (preferred: can be rebuilt on host / theme change)
+content(FxContent.layout(id))     // hand over an FxContent directly
 ```
 
-三种内容对应 `FxContent.Layout` / `FxContent.Static` / `FxContent.Provider`，
-Java 侧是 `FxContent.layout(id)` / `FxContent.view(v)` / `FxContent.provider {}`。
-装好之后可以整体换内容或改内容里的 view，见 [[API-Reference]]。
+The three forms map to `FxContent.Layout` / `FxContent.Static` / `FxContent.Provider`; from Java they
+are `FxContent.layout(id)` / `FxContent.view(v)` / `FxContent.provider {}`. After installation you can
+swap the content wholesale or edit views inside it, see [[API Reference]].
 
-## 锚点与偏移
+## Anchor and offsets
 
-`anchor(gravity, dx = 0f, dy = 0f)`。存的是「贴哪条边 + 偏移」而不是左上角坐标，所以内容尺寸变化
-（文字变长、展开收起）时贴着的那条边不动。`dx/dy` 是从所依附的边**向内**的偏移，单位 dp。
-9 个 `FxGravity`：`TOP_START / TOP_CENTER / TOP_END / CENTER_START / CENTER / CENTER_END /
-BOTTOM_START / BOTTOM_CENTER / BOTTOM_END`；`START` / `END` 是逻辑方向，RTL 布局下自动翻转。
+`anchor(gravity, dx = 0f, dy = 0f)`. What is stored is "which edge + offset", not a top-left
+coordinate, so the anchored edge stays put when the content resizes (longer text, expand/collapse).
+`dx/dy` are offsets **inward** from the anchored edge, in dp. The 9 `FxGravity` values are
+`TOP_START / TOP_CENTER / TOP_END / CENTER_START / CENTER / CENTER_END / BOTTOM_START /
+BOTTOM_CENTER / BOTTOM_END`; `START` / `END` are logical directions and flip under RTL.
 
 ## margin / safeArea / overflow
 
 ```kotlin
-margin(top = 24f, bottom = 24f)   // 可用区四边的额外留白（Kotlin 具名参数，按需给）
-safeArea = false                  // 默认 true：避开状态栏 / 导航栏 / 刘海
-overflow(top = true, left = true) // 允许内容超出可用区的哪些边，默认四边都不允许
+margin(top = 24f, bottom = 24f)   // extra inset on the edges of the usable area (named args, set what you need)
+safeArea = false                  // true by default: avoid status bar / navigation bar / cutout
+overflow(top = true, left = true) // which edges the content may exceed; none by default
 ```
 
-三者共同决定「可用区」：屏幕（或容器）减去 safe area，再减去 margin；`overflow` 放开指定边的限制。
+Together they define the "usable area": the screen (or container) minus the safe area, minus the
+margin; `overflow` lifts the limit on the edges you name.
 
-## 吸附、半隐与回弹
+## Adsorption, half hide and rebound
 
 ```kotlin
 adsorb(FxAdsorb.Edges(setOf(FxEdge.START, FxEdge.END), halfHide = FxHalfHide(0.3f), rebound = true))
-adsorb(FxAdsorb.horizontal())     // 也有 vertical() / all() / none()
+adsorb(FxAdsorb.horizontal())     // vertical() / all() / none() also exist
 ```
 
-`halfHide` 给 `FxHalfHide(start, end)` 时贴左、贴右可用不同比例；`rebound = true` 允许拖动中暂时
-出界、松手回弹（2.x 里这是恒开的，3.0 可关）。吸附到哪条边可以通过
-`FxListener.onPositionChanged(control, anchor)` 拿到，见 [[API-Reference]]。
+Pass `FxHalfHide(start, end)` to use different ratios on the start and end edges; `rebound = true`
+lets the window leave the usable area while dragging and spring back on release (always on in 2.x,
+switchable in 3.0). Which edge it settled on is reported by
+`FxListener.onPositionChanged(control, anchor)`, see [[API Reference]].
 
-## 手势
+## Gestures
 
 ```kotlin
 gesture {
     drag = FxDrag.AFTER_LONG_PRESS            // IMMEDIATE / AFTER_LONG_PRESS / DISABLED
-    dragRegion = FxRegion.child(R.id.header)  // 也可 FxRegion.rect(...) 或自定义（fun interface）
-    childPriority = FxChildPriority.AUTO      // AUTO / PARENT / CHILD：与可滚动子 view 的冲突策略
-    touchable = true                          // false = 完全透传，点它等于点下层
+    dragRegion = FxRegion.child(R.id.header)  // also FxRegion.rect(...) or your own (fun interface)
+    childPriority = FxChildPriority.AUTO      // AUTO / PARENT / CHILD: conflict policy with scrollable children
+    touchable = true                          // false = full pass-through, touching it touches what is below
     click = true
     longPress = true
-    longPressTimeout = 0L                     // 0 = 用系统的 ViewConfiguration.getLongPressTimeout()
+    longPressTimeout = 0L                     // 0 = use the system ViewConfiguration.getLongPressTimeout()
 }
-gesture(FxGesture.LongPressToDrag)            // 或直接用预设
+gesture(FxGesture.LongPressToDrag)            // or just take a preset
 ```
 
-预设：`FxGesture.Normal`（默认）/ `ClickOnly` / `DisplayOnly` / `LongPressToDrag`，
-Java 侧是 `@JvmField` 静态字段，要细调就 `new FxGesture(...)`。
+Presets: `FxGesture.Normal` (default) / `ClickOnly` / `DisplayOnly` / `LongPressToDrag`. They are
+`@JvmField` statics on the Java side; use `new FxGesture(...)` when you need finer control.
 
-## 动画
+## Animation
 
 ```kotlin
-animation(FxAnimations.fade())     // 或 FxAnimations.scale()，都可传 duration
-animation(null)                    // 关闭动画（默认就是没有）
+animation(FxAnimations.fade())     // or FxAnimations.scale(), both take a duration
+animation(null)                    // no animation (the default)
 ```
 
-自定义实现 `FxAnimation`，覆写 `showAnimator(view)` / `hideAnimator(view)` 返回 `Animator`。
+For a custom one, implement `FxAnimation` and override `showAnimator(view)` / `hideAnimator(view)` to
+return an `Animator`.
 
 ## Modal
 
@@ -107,44 +113,49 @@ animation(null)                    // 关闭动画（默认就是没有）
 modal(enabled = true, dismissOnOutsideTouch = false)
 ```
 
-浮窗显示中时拦截内容之外的触摸，隐藏后自动放行；`dismissOnOutsideTouch = true` 时点外部自动 hide。
-只对 app / scope 两类 host 生效（系统窗口的遮罩由 `WindowManager` 的 flags 决定）。
+Intercepts touches outside the content while the window is shown and lets them through once hidden;
+`dismissOnOutsideTouch = true` hides the window on an outside touch. It applies to the app and scope
+hosts only (a system window's shielding is decided by its `WindowManager` flags).
 
-## 位置持久化
-
-```kotlin
-persist(FxSpStorage(app))          // 也可 persist(null) 关闭
-```
-
-存储 key 由框架生成为 `"$tag:$orientation"`，横竖屏分别记忆。也可以自己实现 `FxStorage`
-（`save(key, anchor)` / `load(key)` / `clear(key)`）接自己的存储。清掉记住的位置用
-`FxStorage.clear(key)`。局部浮窗 tag 留空时不持久化，见 [[Scope-Host]]。
-
-## 日志
+## Position persistence
 
 ```kotlin
-enableLog("Fx-demo")               // 不调用则完全静默
+persist(FxSpStorage(app))          // persist(null) turns it off
 ```
 
-库自己的日志 tag 是 `Fx-<scope>`（如 `Fx-system`），所以统一用 `adb logcat | grep "Fx-"`。
+The storage key is generated as `"$tag:$orientation"`, so portrait and landscape are remembered
+separately. Implement `FxStorage` (`save(key, anchor)` / `load(key)` / `clear(key)`) to use your own
+storage; drop a remembered position with `FxStorage.clear(key)`. A local window with an empty tag
+persists nothing, see [[Scope Host]].
 
-## 自定义行为
+## Logging
+
+```kotlin
+enableLog("Fx-demo")               // completely silent unless called
+```
+
+The library's own log tags are `Fx-<scope>` (e.g. `Fx-system`), so `adb logcat | grep "Fx-"` catches
+everything.
+
+## Custom behaviour
 
 ```kotlin
 addFeature(MyFeature())
 ```
 
-`FxFeature` 是容器行为插件，内置 Location / Gesture / Animation / ModalScrim 四个。
-**新增行为优先加一个 feature，而不是往内容里塞代码**，写法见 [[Architecture]]。
+`FxFeature` is a container behaviour plugin; Location / Gesture / Animation / ModalScrim are built in.
+**Add a feature rather than stuffing code into the content** — how to write one is in
+[[Architecture]].
 
-## 装好之后改配置
+## Changing the config afterwards
 
 ```kotlin
-control.update { anchor(FxGravity.BOTTOM_END); gesture { drag = FxDrag.DISABLED } }   // 局部改配置
+control.update { anchor(FxGravity.BOTTOM_END); gesture { drag = FxDrag.DISABLED } }   // patch the config
 ```
 
-`update {}` 用的是同一套 `FxConfigScope` DSL。完整的 `FxControl` 方法见 [[API-Reference]]。
+`update {}` uses the very same `FxConfigScope` DSL. The full `FxControl` surface is in
+[[API Reference]].
 
 ---
 
-返回 [[Home]] · 相关：[[Getting-Started]] [[API-Reference]] [[Architecture]] [[App-Host]]
+Back to [[Home]] · Related: [[Getting Started]] [[API Reference]] [[Architecture]] [[App Host]]

@@ -1,51 +1,53 @@
-# 快速开始
+# Getting Started
 
-本页讲清楚两件事：**依赖哪几个模块**，以及**四种宿主各自最少写几行能跑起来**。
-每种宿主的详细用法在各自的页面里。
+This page covers two things: **which modules to depend on**, and **the fewest lines that get each of
+the four hosts running**. Detailed usage for each host lives on its own page.
 
-## 模块与依赖
+## Modules & dependencies
 
-| 模块 | 用途 | minSdk | 传导给使用方的下限 |
+| Module | Purpose | minSdk | Floor imposed on consumers |
 |---|---|---|---|
-| `floatingx-core` | 状态机、锚点定位、手势、feature、注册表、`FxControl` | 21 | `androidx.core 1.13.1` → **compileSdk ≥ 34** |
-| `floatingx-app` | `AppHost`：跟随前台 Activity 的全局浮窗 | 21 | 同 core |
-| `floatingx-system` | `SystemHost`：`WindowManager` 窗口、悬浮窗权限、键盘适配 | 21 | 同 core |
-| `floatingx-scope` | `ViewGroupHost` / `FragmentHost`：局部浮窗（`androidx.fragment` 为 `compileOnly`） | 21 | 同 core |
-| `floatingx-compose` | `compose {}` 内容、`FxComposeOwner`、`stateFlow()` / `positionFlow()` | **23** | `compose-ui 1.11.4` → **compileSdk ≥ 35**、`lifecycle 2.10.0` |
+| `floatingx-core` | State machine, anchor layout, gestures, features, registry, `FxControl` | 21 | `androidx.core 1.13.1` → **compileSdk ≥ 34** |
+| `floatingx-app` | `AppHost`: global window that follows the foreground Activity | 21 | same as core |
+| `floatingx-system` | `SystemHost`: `WindowManager` window, overlay permission, keyboard support | 21 | same as core |
+| `floatingx-scope` | `ViewGroupHost` / `FragmentHost`: local windows (`androidx.fragment` is `compileOnly`) | 21 | same as core |
+| `floatingx-compose` | `compose {}` content, `FxComposeOwner`, `stateFlow()` / `positionFlow()` | **23** | `compose-ui 1.11.4` → **compileSdk ≥ 35**, `lifecycle 2.10.0` |
 
-所有模块的 Kotlin metadata 跟随 Kotlin 2.2，使用方 **Kotlin ≥ 2.1**。
+Kotlin metadata of every module follows Kotlin 2.2, so consumers need **Kotlin ≥ 2.1**.
 
 ### Gradle
 
 ```groovy
 dependencies {
-    implementation "io.github.petterpx:floatingx-core:3.0.0"      // 其它模块都会自动带上，只用 core 自定义 Host 时才需要单独引
-    implementation "io.github.petterpx:floatingx-app:3.0.0"       // App 级全局浮窗（跟随 Activity）
-    implementation "io.github.petterpx:floatingx-system:3.0.0"    // 系统级浮窗（WindowManager + 权限）
-    implementation "io.github.petterpx:floatingx-scope:3.0.0"     // 局部浮窗（Activity / ViewGroup / Fragment）
-    implementation "io.github.petterpx:floatingx-compose:3.0.0"   // Jetpack Compose 内容
+    implementation "io.github.petterpx:floatingx-core:3.0.0"      // pulled in by every other module; declare only when using core alone
+    implementation "io.github.petterpx:floatingx-app:3.0.0"       // app-level global window (follows Activity)
+    implementation "io.github.petterpx:floatingx-system:3.0.0"    // system window (WindowManager + permission)
+    implementation "io.github.petterpx:floatingx-scope:3.0.0"     // local window (Activity / ViewGroup / Fragment)
+    implementation "io.github.petterpx:floatingx-compose:3.0.0"   // Jetpack Compose content
 }
 ```
 
-`core` 会被其它四个模块以 `api` 传递带上，通常不必单独声明；其余按需。不用系统浮窗就不会引入 `WindowManager` 相关代码，不用 Compose 就不会引入
-Compose 依赖。
+`core` comes transitively (`api`) with each of the other four modules, so it rarely needs to be declared; everything else is opt-in. Skip system windows and no `WindowManager` code comes
+along; skip Compose and no Compose dependency comes along.
 
-### 不需要配置 AndroidManifest
+### No AndroidManifest setup needed
 
-`app` / `system` 模块自带清单：`floatingx-app` 用一个 `ContentProvider` 在进程启动时注册 Activity 跟踪器，
-所以 `install` 写在任何时机都能拿到当前前台 Activity；`floatingx-system` 已声明
-`SYSTEM_ALERT_WINDOW` 权限与透明的权限申请页，**接入方不需要自己配置任何东西**。
+The `app` and `system` modules ship their own manifests: `floatingx-app` registers the Activity
+tracker from a `ContentProvider` at process start, so `install` picks up the current foreground
+Activity no matter when you call it; `floatingx-system` already declares the `SYSTEM_ALERT_WINDOW`
+permission and the transparent permission-request Activity — **you don't have to configure
+anything**.
 
-### 版本要求
+### Version requirements
 
-- **minSdk 21**：core / app / system / scope 四个模块。
-- **minSdk 23**：`floatingx-compose`（Compose 自身的下限）。
-- **compileSdk ≥ 34**（core 传导），用到 `floatingx-compose` 时 **compileSdk ≥ 35**。
-- **Kotlin ≥ 2.1**、**Java 17** 工具链。
+- **minSdk 21**: core / app / system / scope.
+- **minSdk 23**: `floatingx-compose` (Compose's own floor).
+- **compileSdk ≥ 34** (imposed by core), and **compileSdk ≥ 35** when you use `floatingx-compose`.
+- **Kotlin ≥ 2.1**, **Java 17** toolchain.
 
-## 四种宿主的最小上手
+## Minimal setup for the four hosts
 
-### App 级全局浮窗
+### App-level global window
 
 ```kotlin
 val control = FloatingX.install("music") {
@@ -56,16 +58,16 @@ val control = FloatingX.install("music") {
     persist(FxSpStorage(app))
     enableLog("Fx-demo")
     appHost(app) {
-        // 传 Class 而非类名字符串：按 isInstance 匹配，子类一起命中
+        // pass a Class, not a class name: matched with isInstance, so subclasses are hit too
         blacklist(SplashActivity::class.java)
     }
 }
 control.show()
 ```
 
-黑白名单、`filter`、挂载点、`theme`、Java Builder 见 [[App-Host]]。
+Black / white lists, `filter`, attach target, `theme` and the Java builder are on [[App Host]].
 
-### 系统级浮窗
+### System window
 
 ```kotlin
 FloatingX.install("sys") {
@@ -73,19 +75,20 @@ FloatingX.install("sys") {
     anchor(FxGravity.TOP_START, dx = 24f, dy = 200f)
     adsorb(FxAdsorb.Edges(setOf(FxEdge.START, FxEdge.END)))
     systemHost(app) {
-        permission(FxPermissionStrategy.auto())          // 默认：自动弹页申请
-        // 权限被拒时降级为 App 级浮窗（相当于 2.x 的 SYSTEM_AUTO）
+        permission(FxPermissionStrategy.auto())          // default: request automatically
+        // fall back to an app-level window when permission is denied (2.x's SYSTEM_AUTO)
         fallback(AppHost.builder(app).build())
     }
 }.show()
 ```
 
-权限三策略、降级、`layoutParams` 定制、键盘 / 返回键、在 Service 里安装见 [[System-Host]]。
+The three permission strategies, downgrading, `layoutParams` customisation, keyboard / back key and
+installing from a Service are on [[System Host]].
 
-### 局部浮窗
+### Local window
 
 ```kotlin
-// Activity：挂在 android.R.id.content 上（必须在 setContentView 之后调用）
+// Activity: attached to android.R.id.content (must be called after setContentView)
 val actFx = fxScope("scope-act") {
     layout(R.layout.fx_card)
     anchor(FxGravity.BOTTOM_END)
@@ -94,17 +97,18 @@ val actFx = fxScope("scope-act") {
 actFx.show()
 ```
 
-挂到任意 `ViewGroup`、Fragment 内使用、Java 入口见 [[Scope-Host]]。
+Attaching to any `ViewGroup`, using it inside a Fragment and the Java entry point are on
+[[Scope Host]].
 
 ### Compose
 
 ```kotlin
 FloatingX.install("compose") {
     compose { control ->
-        val vm: CounterViewModel = viewModel()                        // 归浮窗自己的 ViewModelStore
-        var count by rememberSaveable { mutableIntStateOf(0) }        // 容器 detach 也不丢
+        val vm: CounterViewModel = viewModel()                        // the window's own ViewModelStore
+        var count by rememberSaveable { mutableIntStateOf(0) }        // survives container detach
         val state by control.stateFlow().collectAsState()             // FxState
-        val pos by control.positionFlow().collectAsState()            // 内容左上角的屏幕坐标
+        val pos by control.positionFlow().collectAsState()            // screen coords of the content's top-left
         Surface(shape = CircleShape, modifier = Modifier.size(110.dp)) {
             Column(Modifier.clickable { count++; vm.clicks++ }) {
                 Text("count $count")
@@ -117,12 +121,13 @@ FloatingX.install("compose") {
 }.show()
 ```
 
-`FxComposeOwner`、跨页存活、`stateFlow()` / `positionFlow()` 见 [[Compose]]。
+`FxComposeOwner`, surviving page changes and `stateFlow()` / `positionFlow()` are on [[Compose]].
 
-## 下一步
+## Next steps
 
-锚点 / margin / 越界 / safeArea / 吸附 / 手势 / 动画 / modal / 持久化等配置项在 [[Configuration]]；
-`FxControl` / `FxListener` / `FloatingX` 注册表的方法速查在 [[API-Reference]]。
+Anchor / margin / overflow / safeArea / adsorption / gestures / animation / modal / persistence live
+on [[Configuration]]; the method reference for `FxControl` / `FxListener` / the `FloatingX`
+registry is on [[API Reference]].
 
 ---
-返回 [[Home]] · 相关：[[Configuration]] · [[API-Reference]] · [[Migration-from-2.x]]
+Back to [[Home]] · Related: [[Configuration]] · [[API Reference]] · [[Migration from 2.x]]

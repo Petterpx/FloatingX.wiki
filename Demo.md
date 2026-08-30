@@ -1,55 +1,59 @@
 # Demo
 
-仓库里的 [`app`](https://github.com/Petterpx/FloatingX) 模块是一个完整的示例与回归工程：
-每种能力一页、每个历史 issue 一页，装上就能逐条对着点。
+The [`app`](https://github.com/Petterpx/FloatingX) module in the repository is a full sample and
+regression harness: one page per capability, one page per historical issue. Install it and click
+through them.
 
-## 运行
+## Running it
 
 ```bash
 git clone https://github.com/Petterpx/FloatingX.git
 cd FloatingX
-./gradlew app:installDebug        # 安装 demo
-adb logcat | grep "Fx-"           # 看运行日志
+./gradlew app:installDebug        # install the demo
+adb logcat | grep "Fx-"           # watch the log
 ```
 
-日志只有在配置里调过 `enableLog(tag)` 才会有（demo 用的是 `Fx-demo`），不调用则完全静默。
-demo 的 Activity **一律不配 `configChanges`**，旋转走 recreate，方便验证「重建后浮窗还在」。
+There is a log only if the config called `enableLog(tag)` (the demo uses `Fx-demo`); without it the
+library is completely silent. None of the demo Activities declare `configChanges`, so rotation goes
+through recreate — which is exactly what makes "the window is still there afterwards" verifiable.
 
-## 能力页
+## Capability pages
 
-| 页面 | 内容 |
+| Page | Content |
 |---|---|
-| `AppHostActivity` | App 级全局浮窗：锚点 / margin / 越界 / safeArea / 吸附 / 内容 / 动画 / `attachedActivity` |
-| `SystemHostActivity` | 系统浮窗：三种权限策略、`layoutParams` 定制、`retryPermission`、键盘 / 返回键、前台 Service 安装 |
-| `ScopeHostActivity` | 局部浮窗三种宿主：ViewGroup / Activity / Fragment |
-| `GestureActivity` | 拖动模式 / 起拖区域 / 子 view 优先级 / 透传 / 回调日志 |
-| `LayoutActivity` | 锚点 / 越界 / 吸附 / 内容尺寸 / 位置持久化 |
-| `MultiWindowActivity` | 按 tag 管理多浮窗、`controls()`、同 tag 重装 |
-| `ModalActivity` | modal 拦截外部触摸、点外部自动 hide、Dialog 之上的浮窗 |
-| `ComposeActivity` / `ComposeSecondActivity` | Compose 浮窗：`viewModel()` / `rememberSaveable` / `stateFlow` / `positionFlow` / 跨页 |
-| `SecondActivity` | 换页观察：容器被静默挪到新页，状态与位置都不重来 |
-| `BlackActivity` | 黑名单页（浮窗消失） |
-| `ImmersedActivity` | 沉浸页（edge-to-edge + 无状态栏），验证 safeArea |
+| `AppHostActivity` | App-level window: anchor / margin / overflow / safeArea / adsorption / content / animation / `attachedActivity` |
+| `SystemHostActivity` | System window: the three permission strategies, `layoutParams` customisation, `retryPermission`, keyboard / back key, install from a foreground Service |
+| `ScopeHostActivity` | The three local hosts: ViewGroup / Activity / Fragment |
+| `GestureActivity` | Drag mode / drag region / child priority / pass-through / callback log |
+| `LayoutActivity` | Anchor / overflow / adsorption / content size / position persistence |
+| `MultiWindowActivity` | Multiple windows by tag, `controls()`, reinstalling over a tag |
+| `ModalActivity` | Modal touch interception, dismiss on outside touch, a window above a Dialog |
+| `ComposeActivity` / `ComposeSecondActivity` | Compose window: `viewModel()` / `rememberSaveable` / `stateFlow` / `positionFlow` / across pages |
+| `SecondActivity` | Page change: the container is moved silently, state and position do not restart |
+| `BlackActivity` | Blacklisted page (the window disappears) |
+| `ImmersedActivity` | Immersive page (edge-to-edge, no status bar) for safeArea |
 
-## 回归页
+## Regression pages
 
-按 issue 编号命名，每页对应一个 3.0 修掉的历史问题，对照见 [[Issue-Coverage]]。
+Named after the issue; each one covers a historical problem 3.0 fixed. See [[Issue Coverage]] for
+the full matrix.
 
-| 页面 | issue |
+| Page | Issue |
 |---|---|
-| `Issue187Activity` | #187 内容尺寸变化时锚点不动 |
-| `Issue210Activity` | #210 Compose 浮窗跨页存活 |
-| `Issue221Activity` | #221 黑名单命中子类 |
-| `Issue240Activity` | #240 越界不被裁剪 |
-| `Issue244Activity` | #244 Fragment 内浮窗 |
+| `Issue187Activity` | #187 anchor stays put when the content resizes |
+| `Issue210Activity` | #210 Compose window survives page changes |
+| `Issue221Activity` | #221 blacklist hits subclasses |
+| `Issue240Activity` | #240 no clipping when overflowing |
+| `Issue244Activity` | #244 window inside a Fragment |
 
-## 代码怎么组织的
+## How the code is organised
 
-全局浮窗集中在 `demo/DemoWindows.kt` 安装，页面按钮只操作 `FxControl`——
-所以想抄一份可用的 install 配置，看这个文件就够了。
-Java 样例在 `demo/java/JavaDemo.java`：主页「Java」分组里的三个按钮对应它的三个方法，
-用 Java Builder 把 App 级 / 系统级 / 局部三种浮窗各写一遍，验证公开 API 的 Java 友好度。
+Every global window is installed in one place, `demo/DemoWindows.kt`, and the page buttons only
+operate on `FxControl` — so if you want a working install config to copy, that file is all you need.
+The Java sample lives in `demo/java/JavaDemo.java`: the three buttons in the "Java" group on the home
+page map to its three methods, writing all three kinds of window with Java builders to keep the
+public API Java-friendly.
 
 ---
 
-上手请看 [[Getting-Started]]，历史 issue 对照见 [[Issue-Coverage]]，返回 [[Home]]。
+Start at [[Getting Started]], see the issue matrix in [[Issue Coverage]], or go back to [[Home]].

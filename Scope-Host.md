@@ -1,22 +1,23 @@
-# 局部浮窗（Scope Host）
+# Local windows (Scope Host)
 
-局部浮窗把浮窗挂到某个具体容器上：任意 `ViewGroup`、Activity 的 content、或 Fragment 的根 view。
-它**不进注册表**（`FloatingX.controls()` 里看不到），生命周期归调用方，不再需要时调用 `control.cancel()`。
+A local window is attached to one specific container: any `ViewGroup`, an Activity's content, or a
+Fragment's root view. It is **not** registered (`FloatingX.controls()` never shows it), its lifetime
+belongs to the caller, and you call `control.cancel()` when you no longer need it.
 
-需要模块 `io.github.petterpx:floatingx-scope`，见 [[Getting-Started]]。
+Requires the `io.github.petterpx:floatingx-scope` module, see [[Getting Started]].
 
-## 三种入口
+## The three entry points
 
-| 入口 | 挂在哪 | 注意 |
+| Entry point | Attached to | Notes |
 |---|---|---|
-| `Activity.fxScope(tag) {}` | `android.R.id.content` | 必须在 `setContentView()` **之后**调用；API 29+ 页面 destroy 时自动 `cancel` |
-| `ViewGroup.fxScope(tag) {}` | 这个 ViewGroup 自己 | 浮窗只在该容器内活动 |
-| `Fragment.fxScope(tag) {}` | Fragment 的根 view | `onCreate` 里就能写，view 就绪后自动挂上；fragment destroy 时自动 `cancel`（#244） |
+| `Activity.fxScope(tag) {}` | `android.R.id.content` | Must be called **after** `setContentView()`; on API 29+ it cancels automatically when the page is destroyed |
+| `ViewGroup.fxScope(tag) {}` | that ViewGroup itself | The window is confined to that container |
+| `Fragment.fxScope(tag) {}` | the Fragment's root view | Fine to call in `onCreate` — it attaches once the view exists and cancels on destroy (#244) |
 
-## 用法
+## Usage
 
 ```kotlin
-// Activity：挂在 android.R.id.content 上（必须在 setContentView 之后调用）
+// Activity: attached to android.R.id.content (must be called after setContentView)
 val actFx = fxScope("scope-act") {
     layout(R.layout.fx_card)
     anchor(FxGravity.BOTTOM_END)
@@ -24,13 +25,13 @@ val actFx = fxScope("scope-act") {
 }
 actFx.show()
 
-// 任意 ViewGroup：浮窗只在这个容器内活动
+// Any ViewGroup: the window is confined to that container
 val boxFx = box.fxScope("scope-box") {
     layout(R.layout.fx_card)
     anchor(FxGravity.TOP_START)
 }
 
-// Fragment：在 onCreate 里就能写，view 就绪后自动挂上，fragment destroy 时自动 cancel
+// Fragment: fine to call in onCreate — it attaches once the view exists and cancels on destroy
 class ScopeFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,29 +43,30 @@ class ScopeFragment : Fragment() {
 }
 ```
 
-`Activity.fxScope` 在 API < 29 上没有自动收尾，建议调用方自己在 `onDestroy` 里 `cancel()`
-（不 cancel 也不会泄漏：host 只被 Activity 自己的 view 树引用）。
+`Activity.fxScope` has no automatic cleanup below API 29, so cancel it yourself in `onDestroy` there
+(not cancelling still leaks nothing: the host is only referenced by the Activity's own view tree).
 
-## 在 install / create 的 DSL 里指定 host
+## Choosing the host inside the install / create DSL
 
-`fxScope {}` 是便捷写法；也可以在 `FloatingX.create(tag) {}` / `FloatingX.install(tag) {}` 的 DSL 里
-用 `viewGroupHost(viewGroup)` / `fragmentHost(fragment)` 显式指定 host：
+`fxScope {}` is the shorthand; you can also name the host explicitly inside the
+`FloatingX.create(tag) {}` / `FloatingX.install(tag) {}` DSL with `viewGroupHost(viewGroup)` /
+`fragmentHost(fragment)`:
 
 ```kotlin
 val fx = FloatingX.create("scope-dsl") {
     layout(R.layout.fx_card)
     anchor(FxGravity.TOP_END)
-    viewGroupHost(container)          // 或 fragmentHost(fragment)
+    viewGroupHost(container)          // or fragmentHost(fragment)
 }
 fx.show()
 ```
 
-`FloatingX.create` 不进注册表，`FloatingX.install` 才注册；局部浮窗一般用 `create`。
+`FloatingX.create` does not register, `FloatingX.install` does; local windows normally use `create`.
 
-## 显示在 Dialog 之上
+## Showing a window on top of a Dialog
 
-Dialog 有自己的 Window，层级在 Activity 之上，挂在 Activity 上的浮窗盖不住它。
-把浮窗直接挂到 Dialog 的 decorView 上（`decorView` 必须在 `dialog.show()` 之后取）：
+A Dialog has its own Window that sits above the Activity, so a window attached to the Activity cannot
+cover it. Attach it to the Dialog's decorView instead (read `decorView` only after `dialog.show()`):
 
 ```kotlin
 dialog.show()
@@ -78,11 +80,11 @@ dialogFx.show()
 dialog.setOnDismissListener { if (dialogFx.state != FxState.CANCELLED) dialogFx.cancel() }
 ```
 
-更多同类问题见 [[FAQ]]。
+See [[FAQ]] for more questions of this kind.
 
 ## Java
 
-Java 侧没有 DSL，用 `ViewGroupHost.of(...)` + `FloatingX.create(...)`：
+There is no DSL from Java; use `ViewGroupHost.of(...)` with `FloatingX.create(...)`:
 
 ```java
 ViewGroup content = activity.findViewById(android.R.id.content);
@@ -90,14 +92,15 @@ FxControl control = FloatingX.create(config, ViewGroupHost.of(content), "java-sc
 control.show();
 ```
 
-## tag 的作用
+## What the tag is for
 
-局部浮窗的 `tag` 只用于日志与位置持久化的存储键，**留空则不持久化**。
-它不参与注册表，所以不同页面里用同一个 tag 也不会互相 cancel。
+For a local window the `tag` is only used for logging and as the position-persistence key — **leave
+it empty and nothing is persisted**. It takes no part in the registry, so reusing one tag on
+different pages never cancels anything.
 
-配置项（锚点 / 吸附 / 手势 / 动画 / 持久化）与其他 host 完全一样，见 [[Configuration]]；
-`FxControl` 的方法见 [[API-Reference]]。
+Configuration (anchor / adsorption / gestures / animation / persistence) is identical to the other
+hosts, see [[Configuration]]; the `FxControl` methods are in [[API Reference]].
 
 ---
 
-返回 [[Home]] · 相关：[[Getting-Started]] [[Configuration]] [[FAQ]] [[App-Host]]
+Back to [[Home]] · Related: [[Getting Started]] [[Configuration]] [[FAQ]] [[App Host]]

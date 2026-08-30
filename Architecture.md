@@ -1,58 +1,61 @@
-# 架构
+# Architecture
 
-FloatingX 3.0 把「浮窗」拆成三个正交的角色：Host、Engine、Feature。
-了解它们的分工，能帮你判断某个行为该配在哪、为什么换页时状态不会丢、以及怎么扩展。
+FloatingX 3.0 splits "a floating window" into three orthogonal roles: Host, Engine and Feature.
+Knowing who does what tells you where a behaviour is configured, why state is not lost across page
+changes, and how to extend the library.
 
-## 三个角色
+## The three roles
 
-| 角色 | 回答的问题 | 你会直接接触到的 |
+| Role | The question it answers | What you touch directly |
 |---|---|---|
-| **Host** | 浮窗挂在哪 | `appHost {}` / `systemHost {}` / `viewGroupHost()` / `fragmentHost()` / `fxScope {}` |
-| **Engine** | 浮窗现在是什么状态、命令怎么执行 | `FxState`、`control.show()` / `hide()` / `moveTo()` |
-| **Feature** | 容器有什么行为 | `anchor` / `gesture` / `animation` / `modal` 等配置，以及 `addFeature(...)` |
+| **Host** | Where the window hangs | `appHost {}` / `systemHost {}` / `viewGroupHost()` / `fragmentHost()` / `fxScope {}` |
+| **Engine** | What state the window is in, how commands run | `FxState`, `control.show()` / `hide()` / `moveTo()` |
+| **Feature** | What behaviour the container has | `anchor` / `gesture` / `animation` / `modal` config, plus `addFeature(...)` |
 
-内容 view 归 engine 所有，**不归 host**。所以换页、换 host 都不会重建内容——
-这是 3.0 里「浮窗跨页存活」的基础。
+The content view belongs to the engine, **not to the host**. That is why changing pages or swapping
+hosts never rebuilds the content — the foundation of "the window survives page changes" in 3.0.
 
-## Host：浮窗挂在哪
+## Host: where the window hangs
 
-一个 host 负责创建容器、把它挂到某个地方、报告可用区，并在宿主消失时通知 engine。
+A host creates the container, attaches it somewhere, reports the usable bounds, and tells the engine
+when its own host is gone.
 
-| Host | 挂在哪 | 特点 |
+| Host | Attaches to | Notes |
 |---|---|---|
-| `AppHost` | 当前前台 Activity 的 DecorView（默认，可切 `CONTENT`） | 换页时把**同一个容器**静默 reparent，engine 状态、feature、动画都不重来；被黑白名单 / filter 拒绝的页面上整体卸下。见 [[App-Host]] |
-| `SystemHost` | `WindowManager` 窗口 | 悬浮窗权限三策略；权限被拒时 `requestSwap(fallback)` 降级到 `AppHost`（相当于 2.x 的 `SYSTEM_AUTO`）。见 [[System-Host]] |
-| `ViewGroupHost` | 任意 `ViewGroup` | 浮窗只在这个容器内活动，**不进注册表**，生命周期归调用方。见 [[Scope-Host]] |
-| `FragmentHost` | Fragment 的根 view | 在 `onCreate` 里就能写，view 就绪后自动挂上，fragment destroy 时自动 cancel；同样不进注册表。见 [[Scope-Host]] |
+| `AppHost` | The DecorView of the current foreground Activity (default; can be switched to `CONTENT`) | On a page change the **same container** is silently reparented, so engine state, features and animations do not restart; on a page rejected by the black/white list or a filter it is detached entirely. See [[App Host]] |
+| `SystemHost` | A `WindowManager` window | Three overlay-permission strategies; on denial `requestSwap(fallback)` downgrades to `AppHost` (2.x's `SYSTEM_AUTO`). See [[System Host]] |
+| `ViewGroupHost` | Any `ViewGroup` | The window is confined to that container, is **not registered**, and its lifetime belongs to the caller. See [[Scope Host]] |
+| `FragmentHost` | The Fragment's root view | Fine to write in `onCreate`: it attaches once the view exists and cancels on destroy; also not registered. See [[Scope Host]] |
 
-host 之间可以互换：`swapHost` 会保留 anchor、listener 与 feature，
-所以系统浮窗降级成 App 级浮窗时，配置、监听器和当前位置都还在。
+Hosts are interchangeable: `swapHost` keeps the anchor, the listeners and the features, which is why
+a system window downgrading to an app-level one keeps its config, listeners and current position.
 
-## Engine：状态机 + 命令队列
+## Engine: state machine + command queue
 
 ```
 INSTALLED ──attach──> ATTACHED ──show──> SHOWN
     │                     │                │
     └────────── cancel ───┴────────────────┘
                           ↓
-                     CANCELLED（终态）
+                   CANCELLED (terminal)
 ```
 
-- `INSTALLED`：已创建，容器还没挂上。
-- `ATTACHED`：容器已挂载，但还不可见。
-- `SHOWN`：可见。
-- `CANCELLED`：终态；`cancel()` 幂等，之后再调 `show/hide/moveTo/moveBy` 会抛 `IllegalStateException`。
+- `INSTALLED`: created, container not attached yet.
+- `ATTACHED`: container attached, but not visible.
+- `SHOWN`: visible.
+- `CANCELLED`: terminal; `cancel()` is idempotent, and afterwards `show/hide/moveTo/moveBy` throw `IllegalStateException`.
 
-**命令队列**：host 还没就绪时调用 `show()` / `hide()` / `moveTo()` 不会丢，
-命令先入队，host 就绪后按序回放。所以 `install` 写在 `Application.onCreate`、
-Activity 的 `onCreate`、甚至 Service 里都成立。
+**Command queue**: calling `show()` / `hide()` / `moveTo()` before the host is ready loses nothing —
+the commands queue up and are replayed in order once it is. So `install` works from
+`Application.onCreate`, from an Activity's `onCreate`, even from a Service.
 
-**宿主丢失时**：`onHostLost` 会保留 `desiredVisible`——你希望它显示，它就在下一个宿主上继续显示。
-换页、旋转、Activity recreate、被黑名单卸下再回来，浮窗都不会丢。
+**When the host is lost**: `onHostLost` keeps `desiredVisible` — if you asked for it to be visible,
+it stays visible on the next host. Page changes, rotation, Activity recreate, being detached by the
+blacklist and coming back: the window survives all of it.
 
-## Feature：容器行为插件
+## Feature: container behaviour plugins
 
-容器本身只负责「装内容」，所有行为都是 `FxFeature`：
+The container itself only holds the content; every behaviour is an `FxFeature`:
 
 ```kotlin
 public interface FxFeature {
@@ -68,63 +71,68 @@ public interface FxFeature {
 }
 ```
 
-内置 feature（由配置项自动装配，你平时只写配置）：
+The built-in features (wired up from your config — normally you just write config):
 
-| Feature | 负责 | 对应配置 |
+| Feature | Responsible for | Config |
 |---|---|---|
-| `LocationFeature` | 锚点、margin、overflow、safeArea、吸附、位置持久化 | `anchor` / `margin` / `overflow` / `safeArea` / `adsorb` / `persist` |
-| `GestureFeature` | 拖动、点击、长按、起拖区域、子 view 冲突、触摸透传 | `gesture {}` |
-| `AnimationFeature` | show / hide 动画 | `animation(...)` |
-| `ModalScrimFeature` | 拦截内容之外的触摸，可选点外部自动 hide | `modal(...)` |
+| `LocationFeature` | Anchor, margin, overflow, safeArea, adsorption, position persistence | `anchor` / `margin` / `overflow` / `safeArea` / `adsorb` / `persist` |
+| `GestureFeature` | Drag, click, long press, drag region, child conflicts, touch pass-through | `gesture {}` |
+| `AnimationFeature` | Show / hide animations | `animation(...)` |
+| `ModalScrimFeature` | Intercepting touches outside the content, optionally hiding on outside touch | `modal(...)` |
 
-host 与 compose 模块还会自行追加：`floatingx-system` 的 `SystemWindowFeature`（同步
-`WindowManager.LayoutParams`）与 `KeyboardFeature`（`keyboard(...)` 登记的 EditText），
-`floatingx-compose` 的 `ComposeOwnerFeature`（把 `FxComposeOwner` 的 Lifecycle 跟着容器状态推进）。
+Hosts and the compose module append their own: `SystemWindowFeature` (syncing
+`WindowManager.LayoutParams`) and `KeyboardFeature` (the EditTexts registered via `keyboard(...)`)
+from `floatingx-system`, and `ComposeOwnerFeature` (driving the `FxComposeOwner` Lifecycle from the
+container state) from `floatingx-compose`.
 
-feature 之间**不互相引用**，共享数据一律走 `FxFeatureScope`（能拿到 `control` / `config` /
-`container` / `host` / `logger`，并可 `commitAnchor(...)` / `dispatch { … }` / `requestRelayout()`）。
+Features **never reference each other**; shared data always goes through `FxFeatureScope` (which
+exposes `control` / `config` / `container` / `host` / `logger` and offers `commitAnchor(...)` /
+`dispatch { … }` / `requestRelayout()`).
 
-## 扩展方式
+## Extending
 
-需要一个内置配置覆盖不到的行为时，**写一个 `FxFeature`，而不是改容器或包一层 ViewGroup**：
+When you need behaviour no built-in config covers, **write an `FxFeature` instead of patching the
+container or wrapping it in another ViewGroup**:
 
 ```kotlin
 class LogFeature : FxFeature {
-    override fun onAttach(scope: FxFeatureScope) { /* 拿 scope.control / scope.container */ }
+    override fun onAttach(scope: FxFeatureScope) { /* scope.control / scope.container */ }
     override fun onDetach() {}
-    override fun onBoundsChanged() { /* 可用区变了 */ }
+    override fun onBoundsChanged() { /* the usable area changed */ }
 }
 
-// 安装时装配
+// wire it up at install time
 FloatingX.install("tag") {
     layout(R.layout.fx_card)
     addFeature(LogFeature())
     appHost(app)
 }
-// 或运行时增删
+// or add / remove at runtime
 control.addFeature(LogFeature())
 control.removeFeature(feature)
-// 配置里按条件摘掉某类 feature
+// or drop a kind of feature from the config
 control.update { removeFeatures { it is LogFeature } }
 ```
 
-## 定位为什么这么稳
+## Why positioning is this stable
 
-3.0 存的是 `FxAnchor(gravity, dx, dy)`——「贴哪条边 + 从那条边向内的偏移」，
-而**不是左上角的绝对坐标**。内容尺寸变化、屏幕旋转、可用区变化时，位置按锚点重算，
-所以贴着的那条边不动，也不需要 2.x 那种「强行修复」开关。
+3.0 stores an `FxAnchor(gravity, dx, dy)` — "which edge, and how far inward from it" — and **not the
+absolute top-left coordinate**. When the content resizes, the screen rotates or the usable area
+changes, the position is recomputed from the anchor, so the anchored edge stays put and no 2.x-style
+"force fix" switch is needed.
 
-几何类型（`FxGeometry`）是纯 Kotlin 的，不依赖 `android.graphics.*`，
-`FxLayoutResolver` / `FxAdsorbResolver` 因此是可以脱离设备验证的纯函数。
-这一条是 3.0 修掉一大票尺寸 / 旋转类 issue 的根因，对照见 [[Issue-Coverage]]。
+The geometry types (`FxGeometry`) are pure Kotlin and do not depend on `android.graphics.*`, which
+makes `FxLayoutResolver` / `FxAdsorbResolver` pure functions verifiable without a device. This one
+decision is the root cause of a long list of size / rotation issues being fixed in 3.0; see
+[[Issue Coverage]].
 
-## 模块依赖边界
+## Module dependency boundary
 
-`floatingx-core` 是纯 View 实现：不依赖 `android.view.WindowManager`、`androidx.fragment`、
-`androidx.compose`、`androidx.lifecycle`、`androidx.appcompat`。
-所以按需依赖是真的按需——不用系统浮窗就不会带进 `WindowManager` 相关代码，
-不用 Compose 就不会带进 Compose 依赖。
+`floatingx-core` is a pure View implementation: it does not depend on `android.view.WindowManager`,
+`androidx.fragment`, `androidx.compose`, `androidx.lifecycle` or `androidx.appcompat`. So "take what
+you need" is literal — skip system windows and no `WindowManager` code comes along; skip Compose and
+no Compose dependency comes along.
 
 ---
 
-上手请看 [[Getting-Started]]，配置项清单见 [[Configuration]]，返回 [[Home]]。
+Start at [[Getting Started]], see every config option in [[Configuration]], or go back to [[Home]].
