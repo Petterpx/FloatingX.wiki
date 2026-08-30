@@ -1,28 +1,42 @@
-_**FloatingX,一个完善且强大的免权限悬浮窗组件。**_
+# FloatingX Wiki
 
-**具备以下功能：**
-- 单例持有浮窗view
-- 支持各项回调监听
-- 链式调用，无感插入
-- 支持自定义是否保存历史位置及还原
-- 支持插入ViewGroup,Fragment,Activity
-- 允许自定义悬浮窗各项指标，自定义隐藏显示动画
-- 支持 越界回弹，多指触摸，小屏适配，屏幕旋转
-- 支持自定义位置方向,自带辅助定位显示坐标
-- 完善kotlin构建扩展,及对Java的友好兼容
-- 支持显示位置[强行修复],应对特殊机型(需要单独开启)
-- 完善的日志系统，打开即可看到不同级别的Fx运行过程,更利于发现问题
-- ...
+**FloatingX** 是一个灵活且强大的 Android 悬浮窗解决方案：App 级全局浮窗、系统级浮窗、局部浮窗、Compose 内容，按需依赖。
+3.0 是一次彻底重写，不兼容 2.x 的 API。
 
-### 效果图
+仓库首页：[README](https://github.com/Petterpx/FloatingX/blob/main/README.md) ·
+[README (English)](https://github.com/Petterpx/FloatingX/blob/main/README_EN.md) ·
+[AI 快速查文档](https://deepwiki.com/Petterpx/FloatingX)
 
-| 全屏,activity,fragment,单view                                | 小屏展示                                                     | 非正常比例缩放屏幕                                           |
-| ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| ![效果-展示1](https://tva1.sinaimg.cn/large/008i3skNly1gt8cwy2lvrg30700ey1l0.gif) | ![演示-小屏](https://tva1.sinaimg.cn/large/008i3skNly1gt8cx5b8c5g607c0eie8d02.gif) | ![非正常比例缩放](https://tva1.sinaimg.cn/large/008i3skNly1gt99hx43xig607c0ege8702.gif) |
+## 中文文档
 
-| 屏幕旋转                                                     | 功能演示                                                     |      |
-| ------------------------------------------------------------ | ------------------------------------------------------------ | ---- |
-| ![演示-旋转](https://tva1.sinaimg.cn/large/008i3skNly1gt8cx7m0wgg30h60fg1kz.gif) | ![演示-局部功能](https://tva1.sinaimg.cn/large/008i3skNly1gtayx6t0l0g307c0ege84.gif) |      |
+| 页面 | 内容 |
+|---|---|
+| [[Getting-Started]] | 模块与依赖、版本要求、四种 host 的最小示例 |
+| [[App-Host]] | App 级全局浮窗：跟随 Activity、黑白名单 / filter、挂载点、theme、Java Builder |
+| [[System-Host]] | 系统级浮窗：权限三策略、降级 fallback、LayoutParams、键盘、返回键、Service |
+| [[Scope-Host]] | 局部浮窗：`ViewGroupHost` / `FragmentHost` / `fxScope {}` |
+| [[Compose]] | `compose {}` DSL、`FxComposeOwner`、`stateFlow()` / `positionFlow()` |
+| [[Configuration]] | 能力一览与全部配置项：锚点 / 吸附 / 手势 / 动画 / modal / 持久化 / `update {}` |
+| [[API-Reference]] | `FxControl` / `FxListener` / `FloatingX` 注册表速查 |
+| [[FAQ]] | 常见问题 |
+| [[Migration-from-2.x]] | 2.x → 3.0 迁移指南 |
+| [[Issue-Coverage]] | issue 覆盖矩阵 |
+| [[Architecture]] | Host / Engine / Feature 三角色与扩展方式 |
+| [[Demo]] | 示例工程：能力页 / 回归页与运行方式 |
 
+## English
 
-_**__**_
+| Page | Content |
+|---|---|
+| [[Getting-Started-EN]] | Modules & dependencies, requirements, minimal samples for the four hosts |
+| [[App-Host-EN]] | App-level global window: follows the Activity, black/white list, attach target, theme, Java builder |
+| [[System-Host-EN]] | System window: permission strategies, fallback, LayoutParams, keyboard, back key, Service |
+| [[Scope-Host-EN]] | Local windows: `ViewGroupHost` / `FragmentHost` / `fxScope {}` |
+| [[Compose-EN]] | The `compose {}` DSL, `FxComposeOwner`, `stateFlow()` / `positionFlow()` |
+| [[Configuration-EN]] | Capabilities and every config option: anchor / adsorption / gestures / animation / modal / persistence / `update {}` |
+| [[API-Reference-EN]] | `FxControl` / `FxListener` / the `FloatingX` registry |
+| [[FAQ-EN]] | Frequently asked questions |
+| [[Migration-from-2.x-EN]] | 2.x → 3.0 migration guide |
+| [[Issue-Coverage-EN]] | Issue coverage matrix |
+| [[Architecture-EN]] | Host / Engine / Feature and how to extend them |
+| [[Demo-EN]] | Sample app: capability pages, regression pages, how to run |
